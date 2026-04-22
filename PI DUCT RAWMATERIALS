@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HVAC Duct Material Calculator</title>
+    <style>
+        :root {
+            --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc;
+            --card-bg: #ffffff; --text: #1e293b; --muted: #64748b;
+            --border: #e2e8f0; --input-manual: #fff9c4; --input-auto: #dcfce7; 
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 30px; }
+        h1 { color: var(--primary); margin-bottom: 5px; }
+        p.subtitle { color: var(--muted); margin-top: 0; }
+        .calculator-card { background: var(--card-bg); padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 14px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; box-sizing: border-box; }
+        input:focus, select:focus { outline: none; border-color: var(--primary); }
+        .manual-input { background-color: var(--input-manual); }
+        .auto-input { background-color: var(--input-auto); font-weight: bold; color: #166534; pointer-events: none; }
+        button { background-color: var(--primary); color: white; border: none; padding: 12px 24px; font-size: 16px; border-radius: 6px; cursor: pointer; font-weight: 600; margin-right: 10px; margin-top: 10px; }
+        button:hover { background-color: var(--primary-hover); }
+        .btn-secondary { background-color: #64748b; } .btn-secondary:hover { background-color: #475569; }
+        .btn-danger { background-color: #ef4444; } .btn-danger:hover { background-color: #dc2626; }
+        .log-section { background: var(--card-bg); padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px; }
+        th, td { padding: 12px; text-align: center; border-bottom: 1px solid var(--border); }
+        th { background-color: #f1f5f9; font-weight: 700; color: var(--muted); text-transform: uppercase; font-size: 12px; }
+        tfoot td { font-weight: 900; background-color: #eff6ff; color: var(--primary); border-top: 3px solid var(--primary); font-size: 15px; }
+        .alert { color: #dc2626; font-weight: bold; font-size: 14px; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>HVAC Raw Material Estimator</h1>
+        <p class="subtitle">Calibrated from official Excel costing data (AK-JD0050 / AK-JD0053)</p>
+    </header>
+
+    <div class="calculator-card">
+        <div class="grid-2">
+            <div>
+                <h3>Project & Area Info</h3>
+                <div class="form-group">
+                    <label>Taglist Description</label>
+                    <input type="text" id="tagDesc" class="manual-input" placeholder="e.g. AK-JD0053">
+                </div>
+                <div class="form-group">
+                    <label>Total Duct Square Meters (Sqm)</label>
+                    <input type="number" id="sqm" class="manual-input" step="0.01" min="0" oninput="calculate()">
+                </div>
+                <div class="form-group">
+                    <label>Panel Waste Factor (Default 1.2 = 20% waste)</label>
+                    <input type="number" id="wasteFactor" class="manual-input" step="0.01" min="1" value="1.20" oninput="calculate()">
+                </div>
+                
+                <h3 style="margin-top: 25px;">Hardware Inputs (From Flange List)</h3>
+                <div class="form-group">
+                    <label>Alu JT / Joint Profile (m)</label>
+                    <input type="number" id="jointProf" class="manual-input" min="0" oninput="calculate()">
+                </div>
+                <div class="form-group">
+                    <label>Alu H Profile (m)</label>
+                    <input type="number" id="hProf" class="manual-input" min="0" oninput="calculate()">
+                </div>
+                <div class="form-group">
+                    <label>Alu U Profile (m)</label>
+                    <input type="number" id="uProf" class="manual-input" min="0" oninput="calculate()">
+                </div>
+                <div class="form-group">
+                    <label>Alu F Profile (m)</label>
+                    <input type="number" id="fProf" class="manual-input" min="0" oninput="calculate()">
+                </div>
+                <div class="form-group">
+                    <label>GI Corner Quantity (Pcs)</label>
+                    <input type="number" id="giCorner" class="manual-input" min="0" oninput="calculate()">
+                </div>
+            </div>
+
+            <div>
+                <h3>Auto-Calculated Quantities</h3>
+                <div class="form-group">
+                    <label>PH Sheet Required (Sqm)</label>
+                    <input type="text" id="phSheet" class="auto-input" readonly value="0">
+                </div>
+                <div class="form-group">
+                    <label>PVC Corner Quantity (Pcs)</label>
+                    <input type="text" id="pvcCorner" class="auto-input" readonly value="0">
+                </div>
+                <div class="form-group">
+                    <label>Sliding Channel (m)</label>
+                    <input type="text" id="slidingCh" class="auto-input" readonly value="0">
+                </div>
+
+                <h3 style="margin-top: 25px;">Adhesives & Sealants</h3>
+                <div class="form-group">
+                    <label>Normal Alu Tape (Rolls) - Ratio: 0.096</label>
+                    <input type="text" id="tapeQty" class="auto-input" readonly value="0">
+                </div>
+                <div class="form-group">
+                    <label>Duct Glue (Liters) - Ratio: 0.08</label>
+                    <input type="text" id="ductGlue" class="auto-input" readonly value="0">
+                </div>
+                <div class="form-group">
+                    <label>Profile Glue (Tubes) - Ratio: 0.01</label>
+                    <input type="text" id="profGlue" class="auto-input" readonly value="0">
+                </div>
+                <div class="form-group">
+                    <label>Silicone Sealant (Tubes) - Ratio: 0.32</label>
+                    <input type="text" id="siliconeQty" class="auto-input" readonly value="0">
+                </div>
+
+                <div id="errorMsg" class="alert">Please enter Tag Description and Sqm!</div>
+                <div style="margin-top: 30px;">
+                    <button onclick="addToLog()">+ Add to Log</button>
+                    <button onclick="clearForm()" class="btn-secondary">Clear Form</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="log-section">
+        <h2 style="margin-top:0;">Daily Calculation Log</h2>
+        <p>Keep track of all tags. The bottom row automatically sums your daily material requirements.</p>
+        
+        <button onclick="exportCSV()" class="btn-secondary">Export to Excel (CSV)</button>
+        <button onclick="clearLog()" class="btn-danger">Clear Log</button>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Tag Desc</th>
+                    <th>Duct Sqm</th>
+                    <th>PH Sheet</th>
+                    <th>JT (m)</th>
+                    <th>H (m)</th>
+                    <th>U (m)</th>
+                    <th>F (m)</th>
+                    <th>GI Corner</th>
+                    <th>PVC Corner</th>
+                    <th>Sliding Ch</th>
+                    <th>Tape (Rolls)</th>
+                    <th>Duct Glue (L)</th>
+                    <th>Prof Glue (T)</th>
+                    <th>Silicone (T)</th>
+                </tr>
+            </thead>
+            <tbody id="logBody"></tbody>
+            <tfoot>
+                <tr id="totalRow">
+                    <td></td>
+                    <td style="text-align: right; font-weight: 900;">DAILY TOTALS:</td>
+                    <td id="tot-sqm">0</td>
+                    <td id="tot-ph">0</td>
+                    <td id="tot-jt">0</td>
+                    <td id="tot-h">0</td>
+                    <td id="tot-u">0</td>
+                    <td id="tot-f">0</td>
+                    <td id="tot-gi">0</td>
+                    <td id="tot-pvc">0</td>
+                    <td id="tot-sliding">0</td>
+                    <td id="tot-tape">0</td>
+                    <td id="tot-dglue">0</td>
+                    <td id="tot-pglue">0</td>
+                    <td id="tot-silicone">0</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Exact Ratios extracted from the provided Excel Sheet (Sheet2, 3, 4)
+    const ratios = {
+        tape: 0.096,      // Rolls per Sqm
+        ductGlue: 0.08,   // Liters per Sqm
+        profGlue: 0.01,   // Tubes per Sqm
+        silicone: 0.32    // Tubes per Sqm
+    };
+
+    const totalIds = [
+        'tot-sqm', 'tot-ph', 'tot-jt', 'tot-h', 'tot-u', 'tot-f', 
+        'tot-gi', 'tot-pvc', 'tot-sliding', 'tot-tape', 'tot-dglue', 'tot-pglue', 'tot-silicone'
+    ];
+
+    function calculate() {
+        const sqm = Math.max(0, parseFloat(document.getElementById('sqm').value) || 0);
+        const wasteFactor = Math.max(1, parseFloat(document.getElementById('wasteFactor').value) || 1.2);
+        const jointProf = Math.max(0, parseFloat(document.getElementById('jointProf').value) || 0);
+        const giCorner = Math.max(0, parseFloat(document.getElementById('giCorner').value) || 0);
+
+        // 1. Panel Calculation
+        const phSheet = Math.round(sqm * wasteFactor * 100) / 100;
+
+        // 2. Hardware Calculations
+        const pvcCorner = Math.ceil(giCorner / 2);
+        const slidingCh = Math.ceil(jointProf / 8);
+
+        // 3. Consumable Calculations based on Excel Ratios
+        let tape = 0, ductGlue = 0, profGlue = 0, silicone = 0;
+        if (sqm > 0) {
+            tape = Math.ceil(sqm * ratios.tape); 
+            ductGlue = Math.round(sqm * ratios.ductGlue * 100) / 100; 
+            profGlue = Math.ceil(sqm * ratios.profGlue); 
+            silicone = Math.ceil(sqm * ratios.silicone); 
+        }
+
+        // Output to Auto-Calculated Fields
+        document.getElementById('phSheet').value = phSheet;
+        document.getElementById('pvcCorner').value = pvcCorner;
+        document.getElementById('slidingCh').value = slidingCh;
+        document.getElementById('tapeQty').value = tape;
+        document.getElementById('ductGlue').value = ductGlue;
+        document.getElementById('profGlue').value = profGlue;
+        document.getElementById('siliconeQty').value = silicone;
+    }
+
+    function addToLog() {
+        const tagDesc = document.getElementById('tagDesc').value.trim();
+        const sqm = document.getElementById('sqm').value;
+        
+        if (!tagDesc || !sqm || parseFloat(sqm) <= 0) {
+            document.getElementById('errorMsg').style.display = 'block';
+            return;
+        }
+        document.getElementById('errorMsg').style.display = 'none';
+
+        const now = new Date();
+        const timestamp = now.toLocaleDateString() + " " + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        
+        const rowData = [
+            timestamp,
+            tagDesc,
+            sqm,
+            document.getElementById('phSheet').value,
+            document.getElementById('jointProf').value || 0,
+            document.getElementById('hProf').value || 0,
+            document.getElementById('uProf').value || 0,
+            document.getElementById('fProf').value || 0,
+            document.getElementById('giCorner').value || 0,
+            document.getElementById('pvcCorner').value,
+            document.getElementById('slidingCh').value,
+            document.getElementById('tapeQty').value,
+            document.getElementById('ductGlue').value,
+            document.getElementById('profGlue').value,
+            document.getElementById('siliconeQty').value
+        ];
+
+        const tbody = document.getElementById('logBody');
+        const row = document.createElement('tr');
+
+        rowData.forEach(data => {
+            const td = document.createElement('td');
+            td.textContent = data;
+            row.appendChild(td);
+        });
+
+        tbody.appendChild(row);
+        updateTotalsFromRow(row); 
+        saveLog(); 
+        clearForm(); 
+    }
+
+    function updateTotalsFromRow(row) {
+        const cells = row.querySelectorAll('td');
+        let totalIdx = 0;
+        
+        // Start at index 2 to skip Timestamp and Tag Desc
+        for (let i = 2; i < cells.length; i++) {
+            const totElement = document.getElementById(totalIds[totalIdx]);
+            let currentTotal = parseFloat(totElement.textContent) || 0;
+            let cellValue = parseFloat(cells[i].textContent) || 0;
+            let newTotal = currentTotal + cellValue;
+
+            // Formatting rules for specific columns
+            if (totalIds[totalIdx] === 'tot-sqm' || totalIds[totalIdx] === 'tot-ph') {
+                totElement.textContent = newTotal.toFixed(2);
+            } else if (totalIds[totalIdx] === 'tot-dglue') {
+                totElement.textContent = newTotal.toFixed(2); // 2 decimals for liters
+            } else {
+                totElement.textContent = Math.round(newTotal);
+            }
+            totalIdx++;
+        }
+    }
+
+    function recalculateAllTotals() {
+        totalIds.forEach(id => document.getElementById(id).textContent = '0'); 
+        const rows = document.getElementById('logBody').querySelectorAll('tr');
+        rows.forEach(row => updateTotalsFromRow(row));
+    }
+
+    function clearForm() {
+        document.getElementById('tagDesc').value = '';
+        document.getElementById('sqm').value = '';
+        document.getElementById('jointProf').value = '';
+        document.getElementById('hProf').value = '';
+        document.getElementById('uProf').value = '';
+        document.getElementById('fProf').value = '';
+        document.getElementById('giCorner').value = '';
+        calculate(); 
+    }
+
+    function exportCSV() {
+        const rows = document.querySelectorAll('table tr'); 
+        let csv = [];
+
+        rows.forEach(row => {
+            const cols = row.querySelectorAll('td, th');
+            const rowData = [];
+            cols.forEach(col => {
+                let data = col.textContent.trim().replace(/"/g, '""');
+                if (data !== '' && !isNaN(data)) {
+                    rowData.push(data);
+                } else {
+                    rowData.push('"' + data + '"');
+                }
+            });
+            csv.push(rowData.join(','));
+        });
+
+        const blob = new Blob(["\uFEFF" + csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.setAttribute('hidden', '');
+        a.setAttribute('href', url);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.setAttribute('download', `duct_material_log_${dateStr}.csv`);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    function clearLog() {
+        if(confirm("Are you sure you want to clear the entire daily log?")) {
+            document.getElementById('logBody').innerHTML = '';
+            recalculateAllTotals(); 
+            localStorage.removeItem('ductLog');
+        }
+    }
+
+    function saveLog() {
+        const logBody = document.getElementById('logBody').innerHTML;
+        localStorage.setItem('ductLog', logBody);
+    }
+
+    window.onload = function() {
+        const savedLog = localStorage.getItem('ductLog');
+        if (savedLog) {
+            document.getElementById('logBody').innerHTML = savedLog;
+            recalculateAllTotals(); 
+        }
+    };
+</script>
+
+</body>
+</html>
